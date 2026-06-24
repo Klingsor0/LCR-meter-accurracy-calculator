@@ -1,0 +1,233 @@
+\documentclass[12pt]{article}
+
+\usepackage[spanish]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{enumitem}
+
+\geometry{margin=2.5cm}
+
+\definecolor{azul}{RGB}{30,70,140}
+
+\titleformat{\section}
+{\large\bfseries\color{azul}}
+{\thesection.}{0.5em}{}
+
+\begin{document}
+
+%------------------------------------------------
+% ENCABEZADO
+%------------------------------------------------
+
+\begin{center}
+
+{\Huge \textbf{COTIZACIÓN DE SOFTWARE}}\\[0.5cm]
+
+{\Large Sistema de Cálculo de Incertidumbre Instrumental}\\[0.3cm]
+
+\vspace{0.5cm}
+
+\begin{tabular}{rl}
+\textbf{Fecha:} & \rule{6cm}{0.4pt} \\
+\textbf{Folio:} & \rule{6cm}{0.4pt} \\
+\textbf{Cliente:} & Miguel Rodriguez Yepes \\
+\textbf{Empresa/Laboratorio:} & Creativeit Group \\
+\end{tabular}
+
+\end{center}
+
+\vspace{1cm}
+
+%------------------------------------------------
+% INTRODUCCIÓN
+%------------------------------------------------
+
+\section{Descripción General}
+
+Se presenta la siguiente propuesta para el desarrollo de un software especializado para el cálculo automatizado de incertidumbres instrumentales del medidor LCR modelo 4285A, con base en las especificaciones técnicas y ecuaciones descritas en el manual del instrumento.
+
+El sistema será desarrollado en Python con interfaz gráfica basada en PyQt, permitiendo una operación sencilla, modular y escalable.
+
+%------------------------------------------------
+% ALCANCE
+%------------------------------------------------
+
+\section{Alcance del Proyecto}
+
+El software incluirá las siguientes funcionalidades:
+
+\begin{itemize}[leftmargin=1.5cm]
+
+\item Captura de parámetros de medición:
+\begin{itemize}
+    \item Frecuencia
+    \item Rango
+    \item Tipo de medición (L, C, R, D, Q, etc.)
+    \item Nivel de señal
+    \item Temperatura
+	\item Tiempo de Integración
+	\item Longitud de cable
+	\item Valor de medición
+\end{itemize}
+
+\item Implementación de ecuaciones de exactitud e incertidumbre conforme al manual técnico del instrumento.
+
+\item Interfaz gráfica de usuario (GUI) desarrollada en PyQt.
+
+\item Visualización de resultados numéricos.
+
+%\item Generación/exportación de reportes básicos.
+
+\item Validación funcional mediante ejemplos de referencia.
+
+\end{itemize}
+
+%------------------------------------------------
+% ENTREGABLES
+%------------------------------------------------
+
+\section{Entregables}
+
+\begin{itemize}[leftmargin=1.5cm]
+
+\item Aplicación ejecutable para Windows/Linux.
+
+%\item Código fuente en Python.
+
+\item Manual básico de usuario.
+
+\item Documento de validación funcional.
+
+\end{itemize}
+
+%------------------------------------------------
+% EXCLUSIONES
+%------------------------------------------------
+
+\section{Exclusiones}
+
+La presente cotización no incluye:
+
+\begin{itemize}[leftmargin=1.5cm]
+
+\item Integración automática vía GPIB/USB/LAN.
+\item Base de datos.
+\item Compatibilidad con otros instrumentos.
+\item Certificación metrológica formal.
+\item Soporte indefinido posterior a la entrega.
+
+\end{itemize}
+
+%------------------------------------------------
+% TIEMPO
+%------------------------------------------------
+
+\section{Tiempo Estimado}
+
+\begin{center}
+
+\begin{tabular}{>{\raggedright}p{9cm} c}
+
+\toprule
+\textbf{Actividad} & \textbf{Tiempo} \\
+\midrule
+
+Análisis de especificaciones técnicas & 1 semana \\
+Desarrollo backend matemático & 1--2 semanas \\
+Desarrollo de interfaz gráfica & 1 semana \\
+Validación y pruebas & 1 semana \\
+Correcciones finales y entrega & 1 semana \\
+
+\midrule
+\textbf{Tiempo total estimado} & \textbf{4--6 semanas} \\
+
+\bottomrule
+\end{tabular}
+
+\end{center}
+
+%------------------------------------------------
+% COSTOS
+%------------------------------------------------
+
+\section{Cotización Económica}
+
+\begin{center}
+
+\begin{tabular}{>{\raggedright}p{10cm} r}
+
+\toprule
+\textbf{Concepto} & \textbf{Costo (DLLS)} \\
+\midrule
+
+Desarrollo de software & \$ 60 \\
+Implementación matemática/metrológica & \$110 \\
+Validación y pruebas & \$50 \\
+Correcciones finales y entrega & \$30 \\
+
+\midrule
+
+\textbf{TOTAL} & \textbf{\$250} \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{center}
+
+\vspace{0.5cm}
+
+\textbf{Forma de pago sugerida:}
+
+\begin{itemize}[leftmargin=1.5cm]
+\item 50\% de anticipo.
+\item 50\% contra entrega.
+\end{itemize}
+
+%------------------------------------------------
+% SOPORTE
+%------------------------------------------------
+
+\section{Soporte}
+
+Se incluye soporte técnico y corrección de errores durante un periodo de:
+
+\begin{center}
+2 años
+\end{center}
+
+posterior a la entrega final del proyecto.
+
+%------------------------------------------------
+% OBSERVACIONES
+%------------------------------------------------
+
+\section{Observaciones}
+
+Cualquier funcionalidad adicional no contemplada en el alcance inicial podrá ser cotizada por separado mediante una extensión del proyecto.
+
+\vspace{1.5cm}
+
+%------------------------------------------------
+% FIRMA
+%------------------------------------------------
+
+\begin{center}
+
+\begin{tabular}{p{6cm} p{3cm} p{6cm}}
+
+\rule{6cm}{0.4pt} & & \rule{6cm}{0.4pt} \\
+
+Desarrollador & & Cliente \\
+
+\end{tabular}
+
+\end{center}
+
+\end{document}
