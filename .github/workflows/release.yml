@@ -44,14 +44,16 @@ jobs:
         run: uv pip install "pyinstaller>=6.0"
 
       - name: Build Windows executable
-        # --onefile       → single .exe, no folder to distribute
-        # --windowed      → suppresses the console window (correct for GUI apps)
-        # --collect-all   → bundles all PyQt6 plugins (avoids missing-platform errors)
+        # --icon      → sets the .exe file icon shown in Explorer (needs .ico)
+        # --add-data  → bundles assets/ so icon.png is found at runtime via _MEIPASS
+        #               Windows path separator for --add-data is semicolon
         run: >
           uv run pyinstaller
           --onefile
           --windowed
           --name lcr-meter-accuracy
+          --icon assets\icon.ico
+          --add-data "assets;assets"
           --collect-all PyQt6
           main.py
 
@@ -106,10 +108,14 @@ jobs:
         run: uv pip install "pyinstaller>=6.0"
 
       - name: Build Linux executable
+        # --add-data  → bundles assets/ so icon.png is found at runtime via _MEIPASS
+        #               Linux path separator for --add-data is colon
         run: >
           uv run pyinstaller
           --onefile
           --name lcr-meter-accuracy
+          --icon assets/icon.png
+          --add-data "assets:assets"
           --collect-all PyQt6
           main.py
 

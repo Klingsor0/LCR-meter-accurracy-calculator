@@ -41,7 +41,15 @@ def capacitance_rs_accuracy(cs : float, rs : float, f : float, ae : float):
     return  [ -ae, ae ] if 2 * pi * f * cs *rs  <= 0.1 else [ -ae * sqrt(1 + (2 * pi * f * cs * rs)**2), ae * sqrt(1 + (2 * pi * f * cs * rs)**2) ]
 
 def rs_accuracy(cs : float, rs : float, f : float, ae : float):
-    return [ -ae, ae] if (2 * pi * f * cs * rs) >= 10 else [ -ae *sqrt(1 +  1 / ((2 * pi * f * cs * rs)**2) ), ae *sqrt(1 +  1 / ((2 * pi * f * cs * rs)**2) )] 
+    return [ -ae, ae] if (2 * pi * f * cs * rs) >= 10 else [ -ae *sqrt(1 +  1 / ((2 * pi * f * cs * rs)**2) ), ae *sqrt(1 +  1 / ((2 * pi * f * cs * rs)**2) )]
+
+def inductance_rs_accuracy(ls: float, rs: float, f: float, ae: float):
+    d = rs / (2 * pi * f * ls)
+    return [-ae, ae] if d <= 0.1 else [-ae * sqrt(1 + d**2), ae * sqrt(1 + d**2)]
+
+def rs_from_ls_accuracy(ls: float, rs: float, f: float, ae: float):
+    q = 2 * pi * f * ls / rs
+    return [-ae, ae] if q >= 10 else [-ae * sqrt(1 + 1 / q**2), ae * sqrt(1 + 1 / q**2)]
 
 @dataclass
 class RegionRule:
@@ -69,11 +77,16 @@ class AccuracyCalculator:
     # --- Ki factor table ---
     _IMPEDANCE_CALC: dict[Parameter, Callable[float, float]] = {
         Parameter.z_ph     : lambda x, f, ph: x,
-        Parameter.cs_d     : lambda x, f, d: 1 / ( 2 * pi * f * x ), 
-        Parameter.cp_d     : lambda x, f, d: 1 / ( ( 2 * pi * f * x ) * sqrt( 1 + d**2 ) ), 
+        Parameter.cs_d     : lambda x, f, d: 1 / ( 2 * pi * f * x ),
+        Parameter.cp_d     : lambda x, f, d: 1 / ( ( 2 * pi * f * x ) * sqrt( 1 + d**2 ) ),
+        Parameter.cs_q     : lambda x, f, q: 1 / ( 2 * pi * f * x ),
+        Parameter.cp_q     : lambda x, f, q: 1 / ( ( 2 * pi * f * x ) * sqrt( 1 + ( 1 / q ) ** 2 ) ),
         Parameter.ls_q     : lambda x, f, q: 2 * pi * f * x,
         Parameter.lp_q     : lambda x, f, q: 2 * pi * f * x * q / sqrt( 1 + q**2 ) ,
         Parameter.cs_rs    : lambda x, f, rs: 1 / ( 2 * pi * f * x ),
+        Parameter.ls_d     : lambda x, f, d:  2 * pi * f * x,
+        Parameter.lp_d     : lambda x, f, d:  2 * pi * f * x / sqrt( 1 + d**2 ),
+        Parameter.ls_rs    : lambda x, f, rs: 2 * pi * f * x,
     }
 
 
@@ -88,6 +101,7 @@ class AccuracyCalculator:
         Parameter.ls_q     : [ inductance_q_accuracy, q_accuracy ],
         Parameter.lp_q     : [ inductance_q_accuracy, q_accuracy ],
         Parameter.cs_rs    : [ capacitance_rs_accuracy,  rs_accuracy ],
+        Parameter.ls_rs    : [ inductance_rs_accuracy, rs_from_ls_accuracy ],
     }
 
 # the boundary belongs to the smallest multiplier
@@ -281,6 +295,16 @@ class AccuracyCalculator:
         # Rs accuracy: non-trivial branch; applies when 2*pi*f*cs*rs < 10.
         # When the criterion is large the result approaches ae (both branches agree).
         Parameter.cs_rs: "{ae} * sqrt(1 + 1 / (2 * pi * {f_hz} * {c1} * {dx})**2)",
+        Parameter.ls_rs: "{ae} * sqrt(1 + 1 / (2 * pi * {f_hz} * {c1} / {dx})**2)",
+    }
+
+    # Lower-bound templates for parameters whose u_2 bounds are NOT symmetric.
+    # All other parameters have lower = -upper and use ± in the expression printer.
+    _SPECIAL_STR_TABLE_LOWER: dict[Parameter, str] = {
+        Parameter.cs_q: "-({ae} / 100) * {dx}**2 / (1 + {dx} * ({ae} / 100))",
+        Parameter.cp_q: "-({ae} / 100) * {dx}**2 / (1 + {dx} * ({ae} / 100))",
+        Parameter.ls_q: "-({ae} / 100) * {dx}**2 / (1 + {dx} * ({ae} / 100))",
+        Parameter.lp_q: "-({ae} / 100) * {dx}**2 / (1 + {dx} * ({ae} / 100))",
     }
 
     # --- Special parameter labels ---
@@ -292,6 +316,7 @@ class AccuracyCalculator:
         Parameter.cs_q:  "A_Q",  Parameter.cp_q: "A_Q",
         Parameter.ls_q:  "A_Q",  Parameter.lp_q: "A_Q",
         Parameter.cs_rs: "A_RS",
+        Parameter.ls_rs: "A_RS",
     }
 
     # --- Kosc factor table ---

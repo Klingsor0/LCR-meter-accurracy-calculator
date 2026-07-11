@@ -153,68 +153,86 @@ class ExpressionPrinter:
         return ae_expr  # fallback
 
     def _u2_formula(self, ae_expr: str, ctx: dict) -> str | None:
-        """Returns the formula string for u_2 with Ae fully expanded inline.
+        """Returns the formula string for u_2.
 
-        Takes the template from _SPECIAL_STR_TABLE, replaces {ae} with the
-        full Ae expression string, then substitutes the remaining numeric
-        placeholders ({dx}, {f_hz}, {c1}, etc.) with limited-precision values.
+        Row 1 already shows the full Ae expansion, so {ae} here is substituted
+        with its numeric value only — no re-expansion.
         Returns None when no special formula exists for this parameter.
         """
         c = self.calc
         template = c._SPECIAL_STR_TABLE.get(c.parameter)
         if template is None:
             return None
-        # Replace {ae} with the full expression (wrapped in parens for precedence),
-        # then substitute the remaining named placeholders.
-        t = template.replace("{ae}", f"({ae_expr})")
-        return t.format(**self._display_ctx(ctx))
+        return template.format(**self._display_ctx(ctx))
 
     # -----------------------------------------------------------------------
     # Public API
     # -----------------------------------------------------------------------
 
     def format_row1(self) -> str:
-        """Returns the display line for the primary measurement uncertainty (u_1)."""
+        """Returns the display line for u_1.
+
+        All u_1 bounds are symmetric, so the value and formula are prefixed with ±.
+        """
         c = self.calc
         (label, unit), _ = _get_labels(c.parameter)
         ctx = self._ctx()
         ae_expr = self._ae_expr_str(ctx)
 
         u1_list = c.u_1
-        u1_val = u1_list[1] if isinstance(u1_list, list) else u1_list
-        val_str = "nan" if math.isnan(u1_val) else f"{u1_val:.5g}"
+        u1_pos = u1_list[1] if isinstance(u1_list, list) else u1_list
+        val_str = "nan" if math.isnan(u1_pos) else f"{u1_pos:.5g}"
 
         if ae_expr is None:
             formula = "(undefined combination)"
-        else:
-            formula = self._u1_formula(ae_expr, ctx)
+            unit_str = f" {unit}" if unit else ""
+            return f"{label} : {val_str}{unit_str}  =  {formula}"
 
+        formula = self._u1_formula(ae_expr, ctx)
         unit_str = f" {unit}" if unit else ""
-        return f"{label} : {val_str}{unit_str}  =  {formula}"
+        return f"{label} : ±{val_str}{unit_str}  =  ±{formula}"
 
     def format_row2(self) -> str | None:
-        """Returns the display line for the secondary parameter uncertainty (u_2).
+        """Returns the display line for u_2.
 
+        Symmetric parameters (D, PH, Rs): prefixed with ±.
+        Asymmetric Q bounds: lower and upper shown on one line separated by  /
         Returns None when no special formula is defined for this parameter.
         """
         c = self.calc
         _, (label, unit) = _get_labels(c.parameter)
         ctx = self._ctx()
         ae_expr = self._ae_expr_str(ctx)
-
-        u2_list = c.u_2
-        u2_val = u2_list[1] if isinstance(u2_list, list) else u2_list
-        val_str = "nan" if math.isnan(u2_val) else f"{u2_val:.5g}"
+        unit_str = f" {unit}" if unit else ""
 
         if ae_expr is None:
-            formula = "(undefined combination)"
-        else:
+            return f"{label} : (undefined combination)"
+
+        lower_template = c._SPECIAL_STR_TABLE_LOWER.get(c.parameter)
+
+        if lower_template is None:
+            # Symmetric bounds — ± display
             formula = self._u2_formula(ae_expr, ctx)
             if formula is None:
                 return None
-
-        unit_str = f" {unit}" if unit else ""
-        return f"{label} : {val_str}{unit_str}  =  {formula}"
+            u2_list = c.u_2
+            u2_pos = u2_list[1] if isinstance(u2_list, list) else u2_list
+            val_str = "nan" if math.isnan(u2_pos) else f"{u2_pos:.5g}"
+            return f"{label} : ±{val_str}{unit_str}  =  ±{formula}"
+        else:
+            # Asymmetric bounds (Q) — show lower / upper separately
+            formula_upper = self._u2_formula(ae_expr, ctx)
+            if formula_upper is None:
+                return None
+            formula_lower = lower_template.format(**self._display_ctx(ctx))
+            u2_list = c.u_2
+            u2_neg = u2_list[0] if isinstance(u2_list, list) else -u2_list
+            u2_pos = u2_list[1] if isinstance(u2_list, list) else u2_list
+            if math.isnan(u2_neg) or math.isnan(u2_pos):
+                val_str = "nan"
+            else:
+                val_str = f"{u2_neg:.5g} / +{u2_pos:.5g}"
+            return f"{label} : {val_str}{unit_str}  =  {formula_lower}  /  +{formula_upper}"
 
     def print_all(self) -> str:
         """Returns both rows joined by a newline (for CLI --verbose output)."""

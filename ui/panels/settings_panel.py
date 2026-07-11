@@ -31,6 +31,7 @@ class SettingsPanel(QWidget):
         self._combo_freq_unit  = None
         self._spin_osc         = None
         self._spin_temp        = None
+        self._prev_freq_mult   = 1.0   # tracks the active multiplier for unit conversion
 
     def add_to_grid(self, grid: QGridLayout, start_row: int) -> int:
         # --- Create all sub-panel widgets ---
@@ -50,10 +51,12 @@ class SettingsPanel(QWidget):
         lbl_int_time  = self._make_label("INTEGRATION TIME =")
 
         # --- Spinboxes ---
+        # Initialized in MHz; unit combo defaults to MHz below.
         self._spin_frequency = self._make_spinbox(
-            minimum=75e3, maximum=30e6, step=100.0,
-            default=25200000.0, suffix="Hz"
+            minimum=0.075, maximum=30.0, step=0.0001,
+            default=25.2
         )
+        self._spin_frequency.setDecimals(4)
         self._spin_osc = self._make_spinbox(
             minimum=5e-3, maximum=2, step=1e-3,
             default=1.0, suffix="Vrms"
@@ -69,20 +72,19 @@ class SettingsPanel(QWidget):
         lbl_temp      = self._make_label("TEMPERATURE =")
 
         # --- Unit labels for spinbox rows ---
-        # Suffix is shown inside the spinbox via setSuffix,
-        # so unit labels are empty — kept as placeholders
-        # for column alignment consistency.
-        unit_frequency = QLabel("")
-        unit_osc       = QLabel("")
-        unit_temp      = QLabel("")
+        unit_osc  = QLabel("")
+        unit_temp = QLabel("")
 
-        # --- Frequency suffix multiplier ---
-        # Each item stores the multiplier as userData, displays the suffix as label.
+        # --- Frequency unit combo (Hz / kHz / MHz — GHz exceeds instrument range) ---
         self._combo_freq_unit = QComboBox()
         self._combo_freq_unit.addItem("Hz",  userData=1.0)
         self._combo_freq_unit.addItem("kHz", userData=1e3)
         self._combo_freq_unit.addItem("MHz", userData=1e6)
-        self._combo_freq_unit.addItem("GHz", userData=1e9)
+        self._combo_freq_unit.blockSignals(True)
+        self._combo_freq_unit.setCurrentIndex(2)   # default MHz
+        self._combo_freq_unit.blockSignals(False)
+        self._prev_freq_mult = 1e6
+        self._combo_freq_unit.currentIndexChanged.connect(self._on_freq_unit_changed)
 
         # --- Row 0: Model alone on left side ---
         # col: 0(space) 1(label) 2(combobox) 3(unit)  4(space) 5-7 empty
@@ -142,6 +144,26 @@ class SettingsPanel(QWidget):
             )
         return self._combo_parameter
 
+
+    # (decimals, step) per unit — step is always 100 Hz regardless of unit
+    _FREQ_CFG: dict[float, tuple[int, float]] = {
+        1.0: (0, 100.0),    # Hz  → step 100 Hz, 0 decimals
+        1e3: (1, 0.1),      # kHz → step 0.1 kHz = 100 Hz, 1 decimal
+        1e6: (4, 0.0001),   # MHz → step 0.0001 MHz = 100 Hz, 4 decimals
+    }
+
+    def _on_freq_unit_changed(self, index: int) -> None:
+        new_mult = self._combo_freq_unit.itemData(index)
+        current_hz = self._spin_frequency.value() * self._prev_freq_mult
+        decimals, step = self._FREQ_CFG.get(new_mult, (4, 0.0001))
+        self._spin_frequency.blockSignals(True)
+        self._spin_frequency.setDecimals(decimals)
+        self._spin_frequency.setSingleStep(step)
+        self._spin_frequency.setMinimum(75e3 / new_mult)
+        self._spin_frequency.setMaximum(30e6 / new_mult)
+        self._spin_frequency.setValue(current_hz / new_mult)
+        self._spin_frequency.blockSignals(False)
+        self._prev_freq_mult = new_mult
 
     def get_values(self) -> dict:
         return {

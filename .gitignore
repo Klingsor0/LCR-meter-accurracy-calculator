@@ -17,3 +17,9 @@ wheels/
 # Downloaded / exported HTML documentation (not source)
 *.html
 *_files/
+
+# Claude files
+CLAUDE.md
+
+# others
+cotizacion/

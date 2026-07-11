@@ -1,21 +1,25 @@
 import sys
+from pathlib import Path
 from PyQt6.QtWidgets import QApplication
+from PyQt6.QtGui import QIcon
 from ui.main_window import MainWindow
 
-# --- What this block does ---
-# Every PyQt6 app needs exactly one QApplication instance.
-# It manages the event loop the invisible engine that listens
-# for mouse clicks, keyboard input, repaints, timers, etc.
-# sys.argv is passed so Qt can handle command-line arguments if needed.
+
+def _resource(relative: str) -> str:
+    # When frozen by PyInstaller --onefile, files are extracted to sys._MEIPASS.
+    # When running from source, they live next to this file.
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
+    return str(base / relative)
+
 
 def main():
     app = QApplication(sys.argv)
+    app.setWindowIcon(QIcon(_resource("assets/icon.png")))
 
     window = MainWindow()
-    window.show()           # Windows are hidden by default — .show() makes it visible
+    window.show()
 
-    sys.exit(app.exec())    # app.exec() starts the event loop and blocks here
-                            # sys.exit() ensures the exit code propagates to the OS
+    sys.exit(app.exec())
 
 if __name__ == "__main__":
     main()
