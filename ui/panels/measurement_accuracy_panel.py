@@ -1,5 +1,3 @@
-import math
-
 from PyQt6.QtWidgets import (
     QWidget, QGridLayout, QLabel, QLineEdit, QSizePolicy
 )
@@ -105,11 +103,12 @@ class MeasurementAccuracyPanel(QWidget):
 
     def display(self, u_1: list[float], u_2: list[float]) -> None:
         # --- Called by MainWindow when Calculate is pressed ---
-        # u_1 and u_2 are [lower, upper] lists from the calculator.
-        self._min_1.setText(self._fmt(u_1[0]))
-        self._max_1.setText(self._fmt(u_1[1]))
-        self._min_2.setText(self._fmt(u_2[0]))
-        self._max_2.setText(self._fmt(u_2[1]))
+        # u_1 and u_2 are the uncertainty values from the calculator.
+        # Min/max derived as ± around the measured value.
+        self._min_1.setText(self._fmt(-u_1))
+        self._max_1.setText(self._fmt(+u_1))
+        self._min_2.setText(self._fmt(-u_2))
+        self._max_2.setText(self._fmt(+u_2))
 #
 #        self._min_1.setText(f"{u_1[0]:.6f}")
 #        self._max_1.setText(f"{u_1[1]:.6f}")
