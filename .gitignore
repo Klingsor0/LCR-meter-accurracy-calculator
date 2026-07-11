@@ -1,0 +1,19 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Vim swap and backup files
+*.swp
+*.swo
+*~
+
+# Downloaded / exported HTML documentation (not source)
+*.html
+*_files/

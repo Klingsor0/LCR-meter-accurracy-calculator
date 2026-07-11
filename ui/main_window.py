@@ -1,4 +1,4 @@
-from PyQt6.QtWidgets import QMainWindow, QWidget, QGridLayout, QPushButton, QLabel, QFrame
+from PyQt6.QtWidgets import QMainWindow, QWidget, QGridLayout, QPushButton, QLabel, QFrame, QMessageBox
 from accuracy.calculator import AccuracyCalculator
 
 from PyQt6.QtGui import QFont
@@ -7,6 +7,7 @@ from PyQt6.QtCore import Qt
 from ui.panels.settings_panel import SettingsPanel
 from ui.panels.measurement_value_panel import MeasurementValuePanel
 from ui.panels.measurement_accuracy_panel import MeasurementAccuracyPanel
+from ui.panels.expression_panel import ExpressionPanel
 
 class MainWindow(QMainWindow):
 
@@ -36,9 +37,10 @@ class MainWindow(QMainWindow):
         # layout    = QVBoxLayout(container)
         # layout.setSpacing(16)
 
-        self.settings = SettingsPanel()
-        self.measurement = MeasurementValuePanel()
-        self.accuracy    = MeasurementAccuracyPanel()   
+        self.settings         = SettingsPanel()
+        self.measurement      = MeasurementValuePanel()
+        self.accuracy         = MeasurementAccuracyPanel()
+        self.expression_panel = ExpressionPanel()
 
 # --- Wire parameter selection → dynamic relabeling ---
 # currentIndexChanged fires every time the user picks a new parameter.
@@ -68,6 +70,12 @@ class MainWindow(QMainWindow):
 
         row = self._add_separator(row, "Measurement Accuracy")
         row = self.accuracy.add_to_grid(self.grid, row)
+
+        # --- Expression rows: two full-width read-only fields, no heading ---
+        # Placed directly below accuracy panel; show the substituted formula
+        # for each uncertainty after Calculate is pressed.
+        row = self.expression_panel.add_to_grid(self.grid, row)
+
         # --- Calculate button spans all 8 columns ---
         self.btn_calculate = QPushButton("Calculate")
         self.btn_calculate.clicked.connect(self._on_calculate)
@@ -116,6 +124,10 @@ class MainWindow(QMainWindow):
             # --- Wire to calculator once it is ready ---
             calc = AccuracyCalculator.from_panel(values)
             self.accuracy.display(calc.u_1, calc.u_2)
+
+            from accuracy.expression_printer import ExpressionPrinter
+            printer = ExpressionPrinter(calc)
+            self.expression_panel.display(printer.format_row1(), printer.format_row2())
 
         except ValueError as e:
             # empty strings, empty fields, invalid input
