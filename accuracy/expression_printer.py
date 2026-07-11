@@ -150,7 +150,129 @@ class ExpressionPrinter:
                 return ae_expr
             return f"{ae_expr} * sqrt(1 + (2 * pi * {f_s} * {cs_s} * {rs_s})**2)"
 
+        if c.parameter == Parameter.ls_rs:
+            d_val = c.measured_2 / (2 * pi * f * c.measured_1)
+            if d_val <= 0.1:
+                return ae_expr
+            d_v_s = self._fmt_val(d_val)
+            return f"{ae_expr} * sqrt(1 + {d_v_s}**2)"
+
+        if c.parameter == Parameter.cp_rp:
+            d_val = 1 / (2 * pi * f * c.measured_1 * c.measured_2)
+            if d_val <= 0.1:
+                return ae_expr
+            d_v_s = self._fmt_val(d_val)
+            return f"{ae_expr} * sqrt(1 + {d_v_s}**2)"
+
+        if c.parameter == Parameter.lp_rp:
+            d_val = 2 * pi * f * c.measured_1 / c.measured_2
+            if d_val <= 0.1:
+                return ae_expr
+            d_v_s = self._fmt_val(d_val)
+            return f"{ae_expr} * sqrt(1 + {d_v_s}**2)"
+
         return ae_expr  # fallback
+
+    def _format_d_row2(self, label: str, unit_str: str, ctx: dict) -> str:
+        """Symmetric D uncertainty display, always showing D and which branch applies."""
+        c = self.calc
+        d = c.measured_2
+        ae = ctx['ae']
+        if d <= 0.1:
+            de = ae / 100
+            de_label = f"Ae/100={self._fmt_val(de)}"
+        else:
+            de = ae / 100 * (1 + d)
+            de_label = f"Ae/100*(1+D)={self._fmt_val(de)}"
+        d_s = self._fmt_val(d)
+        de_s = self._fmt_val(de)
+        u2_list = c.u_2
+        u2_pos = u2_list[1] if isinstance(u2_list, list) else u2_list
+        val_str = "nan" if math.isnan(u2_pos) else f"{u2_pos:.5g}"
+        return f"{label} : ±{val_str}{unit_str}  =  ±{de_s}  [D={d_s}, de={de_label}]"
+
+    def _format_q_row2(self, label: str, unit_str: str, ctx: dict) -> str:
+        """Asymmetric Q uncertainty display, always showing D=1/Q and which branch applies."""
+        c = self.calc
+        q = c.measured_2
+        d = 1 / q
+        ae = ctx['ae']
+        if d <= 0.1:
+            de = ae / 100
+            de_label = f"Ae/100={self._fmt_val(de)}"
+        else:
+            de = ae / 100 * (1 + d)
+            de_label = f"Ae/100*(1+D)={self._fmt_val(de)}"
+        q_s = self._fmt_val(q)
+        d_s = self._fmt_val(d)
+        de_s = self._fmt_val(de)
+        u2_list = c.u_2
+        u2_neg = u2_list[0] if isinstance(u2_list, list) else -u2_list
+        u2_pos = u2_list[1] if isinstance(u2_list, list) else u2_list
+        if math.isnan(u2_neg) or math.isnan(u2_pos):
+            val_str = "nan"
+        else:
+            val_str = f"{u2_neg:.5g} / +{u2_pos:.5g}"
+        formula_lower = f"-{de_s} * {q_s}**2 / (1 + {q_s} * {de_s})"
+        formula_upper = f"{de_s} * {q_s}**2 / (1 - {q_s} * {de_s})"
+        return (f"{label} : {val_str}{unit_str}  =  "
+                f"{formula_lower}  /  +{formula_upper}  [Q={q_s}, D={d_s}, de={de_label}]")
+
+    def _rp_formula_row2(self, label: str, unit_str: str, ctx: dict) -> str:
+        """Builds the Rp display row for cp_rp and lp_rp (asymmetric, D-dependent bounds)."""
+        c = self.calc
+        f = c.frequency
+        if c.parameter == Parameter.cp_rp:
+            d = 1 / (2 * pi * f * c.measured_1 * c.measured_2)
+        else:
+            d = 2 * pi * f * c.measured_1 / c.measured_2
+        ae = ctx['ae']
+        if d <= 0.1:
+            de = ae / 100
+            de_label = f"Ae/100={self._fmt_val(de)}"
+        else:
+            de = ae / 100 * (1 + d)
+            de_label = f"Ae/100*(1+D)={self._fmt_val(de)}"
+        rp = c.measured_2
+        rp_s = self._fmt_val(rp)
+        d_s = self._fmt_val(d)
+        de_s = self._fmt_val(de)
+        u2_list = c.u_2
+        u2_neg = u2_list[0] if isinstance(u2_list, list) else -u2_list
+        u2_pos = u2_list[1] if isinstance(u2_list, list) else u2_list
+        if math.isnan(u2_neg) or math.isnan(u2_pos):
+            val_str = "nan"
+        else:
+            val_str = f"{u2_neg:.5g} / +{u2_pos:.5g}"
+        formula_lower = f"-{rp_s} * {de_s} / ({d_s} + {de_s})"
+        formula_upper = f"{rp_s} * {de_s} / ({d_s} - {de_s})"
+        return (f"{label} : {val_str}{unit_str}  =  "
+                f"{formula_lower}  /  +{formula_upper}  [D={d_s}, de={de_label}]")
+
+    def _format_rs_row2(self, label: str, unit_str: str, ctx: dict) -> str:
+        """Rs uncertainty display showing Xs, D, and which branch of d_accuracy applies."""
+        c = self.calc
+        f = c.frequency
+        rs = c.measured_2
+        if c.parameter == Parameter.cs_rs:
+            xs = 1 / (2 * pi * f * c.measured_1)
+        else:  # ls_rs
+            xs = 2 * pi * f * c.measured_1
+        d = rs / xs
+        ae = ctx['ae']
+        if d <= 0.1:
+            de = ae / 100
+            de_label = f"Ae/100={self._fmt_val(de)}"
+        else:
+            de = ae / 100 * (1 + d)
+            de_label = f"Ae/100*(1+D)={self._fmt_val(de)}"
+        xs_s = self._fmt_val(xs)
+        d_s = self._fmt_val(d)
+        de_s = self._fmt_val(de)
+        u2_list = c.u_2
+        u2_pos = u2_list[1] if isinstance(u2_list, list) else u2_list
+        val_str = "nan" if math.isnan(u2_pos) else f"{u2_pos:.5g}"
+        return f"{label} : ±{val_str}{unit_str}  =  ±{xs_s} * {de_s}  [D={d_s}, de={de_label}]"
 
     def _u2_formula(self, ae_expr: str, ctx: dict) -> str | None:
         """Returns the formula string for u_2.
@@ -207,6 +329,20 @@ class ExpressionPrinter:
 
         if ae_expr is None:
             return f"{label} : (undefined combination)"
+
+        if c.parameter in (Parameter.cp_rp, Parameter.lp_rp):
+            return self._rp_formula_row2(label, unit_str, ctx)
+
+        if c.parameter in (Parameter.cs_d, Parameter.cp_d,
+                           Parameter.ls_d, Parameter.lp_d):
+            return self._format_d_row2(label, unit_str, ctx)
+
+        if c.parameter in (Parameter.cs_q, Parameter.cp_q,
+                           Parameter.ls_q, Parameter.lp_q):
+            return self._format_q_row2(label, unit_str, ctx)
+
+        if c.parameter in (Parameter.cs_rs, Parameter.ls_rs):
+            return self._format_rs_row2(label, unit_str, ctx)
 
         lower_template = c._SPECIAL_STR_TABLE_LOWER.get(c.parameter)
 

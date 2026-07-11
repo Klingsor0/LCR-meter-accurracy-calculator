@@ -18,18 +18,20 @@ def factor_accuracy(z : float, ph : float, f : float, ae : float):
 def phase_accuracy(z : float, ph : float, f : float, ae : float):
     return [ - 180 * ae / ( pi * 100 ), 180 * ae / ( pi * 100 )]
 
+def d_accuracy(cs : float, d : float, f : float, ae : float):
+    return [ -ae / 100,  ae / 100 ] if d <= 0.1 else [ -ae * (1 + d) / 100, ae * (1 + d) / 100 ]
+
+# In the manual says that q accuracy applies when q*de is less than 1, but doesnot gives an alternative formula for the rest of cases
+# so i will just use the same criteria of d_accurray for the correction
+def q_accuracy( cs : float, q : float, f : float, ae : float): 
+    de1, de2 = d_accuracy(0, 1/q, 0, ae)
+    return [ - de2 * q ** 2  / ( 1 +  q * de2 ),  de2 * q ** 2  / ( 1 - q * de2)] 
+
 def capacitance_d_accuracy(cs : float, d : float, f : float, ae : float):
     return [ -ae, ae ] if d <= 0.1 else [ -ae * sqrt(1 + d**2), ae * sqrt(1 + d**2) ]
 
-def d_accuracy(cs : float, d : float, f : float, ae : float):
-    return [ -ae / 100,  ae / 100 ]
-
 def capacitance_q_accuracy(cs : float, q : float, f : float, ae : float):
     return [ -ae, ae ] if q >= 10 else [ -ae * sqrt( 1 + ( 1 / q ) ** 2 ), ae * sqrt( 1 + ( 1 / q ) ** 2 )] 
-
-def q_accuracy( cs : float, q : float, f : float, ae : float): 
-    de1, de2 = d_accuracy(0, 0, 0, ae)
-    return [ - de2 * q ** 2  / ( 1 +  q * de2 ),  de2 * q ** 2  / ( 1 - q * de2)] 
 
 def inductance_d_accuracy( ls : float, d : float, f : float, ae : float): 
     return [ -ae, ae ] if d <= 0.1 else [ -ae * sqrt(1 + d**2), ae * sqrt(1 + d**2)] 
@@ -37,19 +39,46 @@ def inductance_d_accuracy( ls : float, d : float, f : float, ae : float):
 def inductance_q_accuracy( ls : float, q : float, f : float, ae : float): 
     return [ -ae, ae ] if q >= 10 else [ -ae * sqrt( 1 + ( 1 / q ) ** 2 ), ae * sqrt( 1 + ( 1 / q ) ** 2 ) ] 
 
+# ----- series accuracy ----
 def capacitance_rs_accuracy(cs : float, rs : float, f : float, ae : float):
     return  [ -ae, ae ] if 2 * pi * f * cs *rs  <= 0.1 else [ -ae * sqrt(1 + (2 * pi * f * cs * rs)**2), ae * sqrt(1 + (2 * pi * f * cs * rs)**2) ]
 
-def rs_accuracy(cs : float, rs : float, f : float, ae : float):
-    return [ -ae, ae] if (2 * pi * f * cs * rs) >= 10 else [ -ae *sqrt(1 +  1 / ((2 * pi * f * cs * rs)**2) ), ae *sqrt(1 +  1 / ((2 * pi * f * cs * rs)**2) )]
+def rs_from_cs_accuracy(cs : float, rs : float, f : float, ae : float):
+    x_s = 1 / ( 2 * pi * f * cs )
+    d   =  rs / x_s  # dissipation facor is D = R_s/X_s
+    _, de = d_accuracy(0, d, 0, ae)
+    return [ -x_s * de, x_s * de ] # as declared in the operator manual
 
 def inductance_rs_accuracy(ls: float, rs: float, f: float, ae: float):
     d = rs / (2 * pi * f * ls)
     return [-ae, ae] if d <= 0.1 else [-ae * sqrt(1 + d**2), ae * sqrt(1 + d**2)]
 
 def rs_from_ls_accuracy(ls: float, rs: float, f: float, ae: float):
-    q = 2 * pi * f * ls / rs
-    return [-ae, ae] if q >= 10 else [-ae * sqrt(1 + 1 / q**2), ae * sqrt(1 + 1 / q**2)]
+    x_s =  2 * pi * f * ls 
+    d = rs / x_s
+    _, de = d_accuracy(0, d, 0, ae)
+    return [ -x_s * de, x_s * de ]
+
+# ------ parallel accuracy -----
+def rp_from_cp_accuracy(cp : float, rp : float, f : float, ae : float):
+    d   =  1 / (2 * pi * f * cp * rp) # as in the keysight book
+    _, de = d_accuracy(0, d, 0, ae)
+    return [ -rp * de / ( d + de ), rp * de / ( d - de )] # as in the operator manual
+
+def rp_from_lp_accuracy(lp: float, rp: float, f: float, ae: float):
+    d   =  2 * pi * lp / rp
+    _, de = d_accuracy(0, d, 0, ae)
+    return [ -rp * de / ( d + de ), rp * de / ( d - de )]
+
+def parallel_cap_rp_accuracy(cp: float, rp: float, f: float, ae: float):
+    d = 1 / (2 * pi * f * cp * rp)
+    return [-ae, ae] if d <= 0.1 else [-ae * sqrt(1 + d**2), ae * sqrt(1 + d**2)]
+
+def parallel_ind_rp_accuracy(lp: float, rp: float, f: float, ae: float):
+    d = 2 * pi * f * lp / rp
+    return [-ae, ae] if d <= 0.1 else [-ae * sqrt(1 + d**2), ae * sqrt(1 + d**2)]
+
+
 
 @dataclass
 class RegionRule:
@@ -77,16 +106,21 @@ class AccuracyCalculator:
     # --- Ki factor table ---
     _IMPEDANCE_CALC: dict[Parameter, Callable[float, float]] = {
         Parameter.z_ph     : lambda x, f, ph: x,
-        Parameter.cs_d     : lambda x, f, d: 1 / ( 2 * pi * f * x ),
-        Parameter.cp_d     : lambda x, f, d: 1 / ( ( 2 * pi * f * x ) * sqrt( 1 + d**2 ) ),
-        Parameter.cs_q     : lambda x, f, q: 1 / ( 2 * pi * f * x ),
-        Parameter.cp_q     : lambda x, f, q: 1 / ( ( 2 * pi * f * x ) * sqrt( 1 + ( 1 / q ) ** 2 ) ),
-        Parameter.ls_q     : lambda x, f, q: 2 * pi * f * x,
-        Parameter.lp_q     : lambda x, f, q: 2 * pi * f * x * q / sqrt( 1 + q**2 ) ,
-        Parameter.cs_rs    : lambda x, f, rs: 1 / ( 2 * pi * f * x ),
-        Parameter.ls_d     : lambda x, f, d:  2 * pi * f * x,
+        # Series models: |Z| = sqrt(Xs² + Rs²) = Xs·sqrt(1 + D²)
+        Parameter.cs_d     : lambda x, f, d:  sqrt( 1 + d**2 )           / ( 2 * pi * f * x ),
+        Parameter.cs_q     : lambda x, f, q:  sqrt( 1 + ( 1 / q )**2 )   / ( 2 * pi * f * x ),
+        Parameter.cs_rs    : lambda x, f, rs: sqrt( ( 1 / ( 2 * pi * f * x ) )**2 + rs**2 ),
+        Parameter.ls_d     : lambda x, f, d:  2 * pi * f * x * sqrt( 1 + d**2 ),
+        Parameter.ls_q     : lambda x, f, q:  2 * pi * f * x * sqrt( 1 + ( 1 / q )**2 ),
+        Parameter.ls_rs    : lambda x, f, rs: sqrt( ( 2 * pi * f * x )**2 + rs**2 ),
+        # Parallel models: |Z| = Xp / sqrt(1 + D²)  (already exact)
+        Parameter.cp_d     : lambda x, f, d:  1 / ( ( 2 * pi * f * x ) * sqrt( 1 + d**2 ) ),
+        Parameter.cp_q     : lambda x, f, q:  1 / ( ( 2 * pi * f * x ) * sqrt( 1 + ( 1 / q )**2 ) ),
         Parameter.lp_d     : lambda x, f, d:  2 * pi * f * x / sqrt( 1 + d**2 ),
-        Parameter.ls_rs    : lambda x, f, rs: 2 * pi * f * x,
+        Parameter.lp_q     : lambda x, f, q:  2 * pi * f * x * q / sqrt( 1 + q**2 ),
+        # Parallel R models: |Z| = 1 / sqrt((1/Rp)² + B²)
+        Parameter.cp_rp    : lambda x, f, rp: 1 / sqrt( ( 1 / rp )**2 + ( 2 * pi * f * x )**2 ),
+        Parameter.lp_rp    : lambda x, f, rp: 1 / sqrt( ( 1 / rp )**2 + ( 1 / ( 2 * pi * f * x ) )**2 ),
     }
 
 
@@ -100,8 +134,10 @@ class AccuracyCalculator:
         Parameter.lp_d     : [ inductance_d_accuracy, d_accuracy ],
         Parameter.ls_q     : [ inductance_q_accuracy, q_accuracy ],
         Parameter.lp_q     : [ inductance_q_accuracy, q_accuracy ],
-        Parameter.cs_rs    : [ capacitance_rs_accuracy,  rs_accuracy ],
+        Parameter.cs_rs    : [ capacitance_rs_accuracy, rs_from_cs_accuracy ],
         Parameter.ls_rs    : [ inductance_rs_accuracy, rs_from_ls_accuracy ],
+        Parameter.cp_rp    : [ parallel_cap_rp_accuracy, rp_from_cp_accuracy ],
+        Parameter.lp_rp    : [ parallel_ind_rp_accuracy, rp_from_lp_accuracy ],
     }
 
 # the boundary belongs to the smallest multiplier
@@ -292,10 +328,6 @@ class AccuracyCalculator:
         Parameter.cp_q:  "({ae} / 100) * {dx}**2 / (1 - {dx} * ({ae} / 100))",
         Parameter.ls_q:  "({ae} / 100) * {dx}**2 / (1 - {dx} * ({ae} / 100))",
         Parameter.lp_q:  "({ae} / 100) * {dx}**2 / (1 - {dx} * ({ae} / 100))",
-        # Rs accuracy: non-trivial branch; applies when 2*pi*f*cs*rs < 10.
-        # When the criterion is large the result approaches ae (both branches agree).
-        Parameter.cs_rs: "{ae} * sqrt(1 + 1 / (2 * pi * {f_hz} * {c1} * {dx})**2)",
-        Parameter.ls_rs: "{ae} * sqrt(1 + 1 / (2 * pi * {f_hz} * {c1} / {dx})**2)",
     }
 
     # Lower-bound templates for parameters whose u_2 bounds are NOT symmetric.
@@ -317,6 +349,8 @@ class AccuracyCalculator:
         Parameter.ls_q:  "A_Q",  Parameter.lp_q: "A_Q",
         Parameter.cs_rs: "A_RS",
         Parameter.ls_rs: "A_RS",
+        Parameter.cp_rp: "A_RP",
+        Parameter.lp_rp: "A_RP",
     }
 
     # --- Kosc factor table ---

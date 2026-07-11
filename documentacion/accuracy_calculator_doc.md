@@ -1,9 +1,12 @@
 ---
 title: "Agilent 4285A Accuracy Calculator — Technical Documentation"
-author: "CREATIVEIT"
+author: "Edgar Ivan Hinojosa Saldaña"
 date: "2026"
 geometry: margin=2.5cm
 fontsize: 11pt
+header-includes:
+  - \usepackage{float}
+fig-pos: 'H'
 ---
 
 # 1. Program Logic
@@ -106,9 +109,9 @@ the calculator holds:
 
 ```python
 _IMPEDANCE_CALC: dict[Parameter, Callable] = {
-    Parameter.cs_d  : lambda x, f, d:  1 / (2 * pi * f * x),
+    Parameter.cs_d  : lambda x, f, d:  sqrt(1 + d**2) / (2 * pi * f * x),
     Parameter.cp_d  : lambda x, f, d:  1 / ((2 * pi * f * x) * sqrt(1 + d**2)),
-    Parameter.ls_q  : lambda x, f, q:  2 * pi * f * x,
+    Parameter.ls_q  : lambda x, f, q:  2 * pi * f * x * sqrt(1 + (1/q)**2),
     Parameter.lp_q  : lambda x, f, q:  2 * pi * f * x * q / sqrt(1 + q**2),
     # ... one entry per parameter
 }
@@ -268,7 +271,7 @@ in:
 
 > Keysight Technologies, *Impedance Measurement Handbook — A Guide to
 > Measurement Technology and Techniques*, 6th Edition.
-> Available at `documentacion/Keysight-Technologies-impedance-measurement-handbook.pdf`.
+<!-- > Available at `documentacion/Keysight-Technologies-impedance-measurement-handbook.pdf`. -->
 
 The instrument measures a complex impedance $\hat{Z} = R + jX$ and resolves it
 into one of several component representations depending on the selected
@@ -291,25 +294,32 @@ in Hz; third argument = secondary value ($D$, $Q$, $R_s$, or $\varphi$).
 | Parameter | Mathematical formula | Code (`lambda x, f, ...`) |
 |-----------|----------------------|---------------------------|
 | Z–Ph      | $\|Z\| = Z$ | `lambda x, f, ph: x` |
-| Cs–D      | $\dfrac{1}{2\pi f C_s}$ | `lambda x, f, d: 1 / (2*pi*f*x)` |
+| Cs–D      | $\dfrac{\sqrt{1+D^2}}{2\pi f C_s}$ | `lambda x, f, d: sqrt(1+d**2) / (2*pi*f*x)` |
 | Cp–D      | $\dfrac{1}{2\pi f C_p\sqrt{1+D^2}}$ | `lambda x, f, d: 1 / ((2*pi*f*x) * sqrt(1+d**2))` |
-| Cs–Q      | $\dfrac{1}{2\pi f C_s}$ | `lambda x, f, q: 1 / (2*pi*f*x)` |
+| Cs–Q      | $\dfrac{\sqrt{1+(1/Q)^2}}{2\pi f C_s}$ | `lambda x, f, q: sqrt(1+(1/q)**2) / (2*pi*f*x)` |
 | Cp–Q      | $\dfrac{1}{2\pi f C_p\sqrt{1+(1/Q)^2}}$ | `lambda x, f, q: 1 / ((2*pi*f*x) * sqrt(1+(1/q)**2))` |
-| Ls–D      | $2\pi f L_s$ | `lambda x, f, d: 2*pi*f*x` |
+| Ls–D      | $2\pi f L_s\sqrt{1+D^2}$ | `lambda x, f, d: 2*pi*f*x * sqrt(1+d**2)` |
 | Lp–D      | $\dfrac{2\pi f L_p}{\sqrt{1+D^2}}$ | `lambda x, f, d: 2*pi*f*x / sqrt(1+d**2)` |
-| Ls–Q      | $2\pi f L_s$ | `lambda x, f, q: 2*pi*f*x` |
+| Ls–Q      | $2\pi f L_s\sqrt{1+(1/Q)^2}$ | `lambda x, f, q: 2*pi*f*x * sqrt(1+(1/q)**2)` |
 | Lp–Q      | $\dfrac{2\pi f L_p\cdot Q}{\sqrt{1+Q^2}}$ | `lambda x, f, q: 2*pi*f*x*q / sqrt(1+q**2)` |
-| Cs–Rs     | $\dfrac{1}{2\pi f C_s}$ | `lambda x, f, rs: 1 / (2*pi*f*x)` |
-| Ls–Rs     | $2\pi f L_s$ | `lambda x, f, rs: 2*pi*f*x` |
+| Cs–Rs     | $\sqrt{X_s^2+R_s^2}$ | `lambda x, f, rs: sqrt((1/(2*pi*f*x))**2 + rs**2)` |
+| Ls–Rs     | $\sqrt{X_s^2+R_s^2}$ | `lambda x, f, rs: sqrt((2*pi*f*x)**2 + rs**2)` |
+| Cp–Rp     | $\dfrac{1}{\sqrt{(1/R_p)^2+(\omega C_p)^2}}$ | `lambda x, f, rp: 1 / sqrt((1/rp)**2 + (2*pi*f*x)**2)` |
+| Lp–Rp     | $\dfrac{1}{\sqrt{(1/R_p)^2+(1/(\omega L_p))^2}}$ | `lambda x, f, rp: 1 / sqrt((1/rp)**2 + (1/(2*pi*f*x))**2)` |
 
-**Series models** ($C_s$, $L_s$) use the lossless reactance because the
-resistive component is small in the normal operating range.
+**Series D/Q models** ($C_s$–$D$, $C_s$–$Q$, $L_s$–$D$, $L_s$–$Q$) use the exact formula
+$|Z| = |X_s|\sqrt{1+D^2}$, derived from $Z = R_s + jX_s$ where $D = R_s/|X_s|$.
 
-**Parallel models** ($C_p$, $L_p$) include the loss correction in the
-denominator, derived from the parallel admittance.  For $C_p$–$D$:
-$Y = \omega C_p(D + j)$, so $|Z| = 1/(\omega C_p\sqrt{1+D^2})$.
-For $L_p$–$Q$: $Y = (1 + jQ)/(\omega L_p Q)$, so
-$|Z| = \omega L_p Q/\sqrt{1+Q^2}$.
+**Series R models** ($C_s$–$R_s$, $L_s$–$R_s$) compute $|Z| = \sqrt{X_s^2 + R_s^2}$
+directly from both components without approximation.
+
+**Parallel D/Q models** ($C_p$, $L_p$) use $|Z| = |X_p|/\sqrt{1+D^2}$, derived from
+the parallel admittance.  For $C_p$–$D$: $Y = \omega C_p(D+j)$, giving
+$|Z| = 1/(\omega C_p\sqrt{1+D^2})$.  For $L_p$–$Q$: $|Z| = \omega L_p Q/\sqrt{1+Q^2}$.
+
+**Parallel R models** ($C_p$–$R_p$, $L_p$–$R_p$) compute $|Z| = 1/|Y|$ where the
+admittance has a real part $1/R_p$ and a susceptance $B$:
+for $C_p$–$R_p$, $B = \omega C_p$; for $L_p$–$R_p$, $B = 1/(\omega L_p)$.
 
 ---
 
@@ -474,48 +484,79 @@ $$u_\varphi = \pm \frac{180 \cdot A_e}{\pi \cdot 100} \quad \text{(degrees)}$$
 
 $$u_C = \begin{cases} \pm A_e\% & D \leq 0.1 \\ \pm A_e\sqrt{1+D^2}\% & D > 0.1 \end{cases}$$
 
-$$u_D = \pm \frac{A_e}{100}$$
+$$u_D = \begin{cases} \pm \dfrac{A_e}{100} & D \leq 0.1 \\[6pt] \pm \dfrac{A_e(1+D)}{100} & D > 0.1 \end{cases}$$
 
 ### Series/parallel capacitance with Q — Cs–Q, Cp–Q
 
 $$u_C = \begin{cases} \pm A_e\% & Q \geq 10 \\ \pm A_e\sqrt{1+(1/Q)^2}\% & Q < 10 \end{cases}$$
 
 The Q bounds are **asymmetric** because the propagation of a relative error
-through $Q = 1/D$ introduces a bias:
+through $Q = 1/D$ introduces a bias.  Let $d_e$ be the D-error for $D = 1/Q$:
 
-$$u_{Q,\text{lower}} = -\frac{A_e/100 \cdot Q^2}{1 + Q \cdot A_e/100}, \qquad
-u_{Q,\text{upper}} = +\frac{A_e/100 \cdot Q^2}{1 - Q \cdot A_e/100}$$
+$$d_e = \begin{cases} A_e/100 & Q \geq 10 \\[4pt] A_e(1+1/Q)/100 & Q < 10 \end{cases}$$
+
+$$u_{Q,\text{lower}} = -\frac{d_e \cdot Q^2}{1 + Q\,d_e}, \qquad
+u_{Q,\text{upper}} = +\frac{d_e \cdot Q^2}{1 - Q\,d_e}$$
 
 ### Series/parallel inductance with D — Ls–D, Lp–D
 
 $$u_L = \begin{cases} \pm A_e\% & D \leq 0.1 \\ \pm A_e\sqrt{1+D^2}\% & D > 0.1 \end{cases}$$
 
-$$u_D = \pm \frac{A_e}{100}$$
+$$u_D = \begin{cases} \pm \dfrac{A_e}{100} & D \leq 0.1 \\[6pt] \pm \dfrac{A_e(1+D)}{100} & D > 0.1 \end{cases}$$
 
 ### Series/parallel inductance with Q — Ls–Q, Lp–Q
 
 $$u_L = \begin{cases} \pm A_e\% & Q \geq 10 \\ \pm A_e\sqrt{1+(1/Q)^2}\% & Q < 10 \end{cases}$$
 
-$$u_{Q,\text{lower}} = -\frac{A_e/100 \cdot Q^2}{1 + Q \cdot A_e/100}, \qquad
-u_{Q,\text{upper}} = +\frac{A_e/100 \cdot Q^2}{1 - Q \cdot A_e/100}$$
+$$d_e = \begin{cases} A_e/100 & Q \geq 10 \\[4pt] A_e(1+1/Q)/100 & Q < 10 \end{cases}$$
+
+$$u_{Q,\text{lower}} = -\frac{d_e \cdot Q^2}{1 + Q\,d_e}, \qquad
+u_{Q,\text{upper}} = +\frac{d_e \cdot Q^2}{1 - Q\,d_e}$$
 
 ### Series capacitance with series resistance — Cs–Rs
 
-Let $\xi = 2\pi f C_s R_s$ (dissipation factor $D$).
+Let $D = \xi = 2\pi f C_s R_s = R_s/X_s$ where $X_s = 1/(2\pi f C_s)$.
 
-$$u_{C_s} = \begin{cases} \pm A_e\% & \xi \leq 0.1 \\ \pm A_e\sqrt{1+\xi^2}\% & \xi > 0.1 \end{cases}$$
+$$u_{C_s} = \begin{cases} \pm A_e\% & D \leq 0.1 \\ \pm A_e\sqrt{1+D^2}\% & D > 0.1 \end{cases}$$
 
-$$u_{R_s} = \begin{cases} \pm A_e\% & \xi \geq 10 \\ \pm A_e\sqrt{1+1/\xi^2}\% & \xi < 10 \end{cases}$$
+$$d_e = \begin{cases} A_e/100 & D \leq 0.1 \\[4pt] A_e(1+D)/100 & D > 0.1 \end{cases}$$
+
+$$u_{R_s} = \pm X_s \cdot d_e \quad (\Omega)$$
 
 ### Series inductance with series resistance — Ls–Rs
 
-Let $D_L = R_s / (2\pi f L_s)$ (dissipation of the inductor, $= 1/Q_L$).
+Let $D_L = R_s/(2\pi f L_s)$ and $X_s = 2\pi f L_s$.
 
 $$u_{L_s} = \begin{cases} \pm A_e\% & D_L \leq 0.1 \\ \pm A_e\sqrt{1+D_L^2}\% & D_L > 0.1 \end{cases}$$
 
-$$u_{R_s} = \begin{cases} \pm A_e\% & Q_L \geq 10 \\ \pm A_e\sqrt{1+1/Q_L^2}\% & Q_L < 10 \end{cases}$$
+$$d_e = \begin{cases} A_e/100 & D_L \leq 0.1 \\[4pt] A_e(1+D_L)/100 & D_L > 0.1 \end{cases}$$
 
-where $Q_L = 2\pi f L_s / R_s$.
+$$u_{R_s} = \pm X_s \cdot d_e \quad (\Omega)$$
+
+### Parallel capacitance with parallel resistance — Cp–Rp
+
+Let $D = 1/(2\pi f C_p R_p) = X_p/R_p$ where $X_p = 1/(\omega C_p)$.
+
+$$u_{C_p} = \begin{cases} \pm A_e\% & D \leq 0.1 \\ \pm A_e\sqrt{1+D^2}\% & D > 0.1 \end{cases}$$
+
+$$d_e = \begin{cases} A_e/100 & D \leq 0.1 \\[4pt] A_e(1+D)/100 & D > 0.1 \end{cases}$$
+
+The $R_p$ bounds are **asymmetric** because $D \propto 1/R_p$: a positive $\Delta D$
+corresponds to a decrease in $R_p$ and vice versa.
+
+$$u_{R_p}^{-} = -\frac{R_p \cdot d_e}{D + d_e} \quad (\Omega), \qquad
+u_{R_p}^{+} = +\frac{R_p \cdot d_e}{D - d_e} \quad (\Omega)$$
+
+### Parallel inductance with parallel resistance — Lp–Rp
+
+Let $D = 2\pi f L_p / R_p = X_p/R_p$ where $X_p = \omega L_p$.
+
+$$u_{L_p} = \begin{cases} \pm A_e\% & D \leq 0.1 \\ \pm A_e\sqrt{1+D^2}\% & D > 0.1 \end{cases}$$
+
+$$d_e = \begin{cases} A_e/100 & D \leq 0.1 \\[4pt] A_e(1+D)/100 & D > 0.1 \end{cases}$$
+
+$$u_{R_p}^{-} = -\frac{R_p \cdot d_e}{D + d_e} \quad (\Omega), \qquad
+u_{R_p}^{+} = +\frac{R_p \cdot d_e}{D - d_e} \quad (\Omega)$$
 
 ---
 
@@ -528,8 +569,8 @@ bounds, verified against the CLI calculator output.
 
 ## 3.1 Series Inductance with Q — Ls–Q
 
-*Source: Agilent 4285A PRECISION LCR METER
-OPERATION MANUAL, 1-15 General Information, Specifications, Measurement Accurracy Calculation Example
+*Source: Agilent 4285A PRECISION LCR METER OPERATION MANUAL, 1-15 General Information, Specifications, Measurement Accurracy Calculation Example*
+
 ### Measurement conditions
 
 | Parameter | Value |
@@ -544,16 +585,16 @@ OPERATION MANUAL, 1-15 General Information, Specifications, Measurement Accurrac
 
 ### Step 1 — Impedance from inductance
 
-For Ls–Q mode the impedance is estimated using the lossless series reactance
-(the Q-dependent correction is negligible for region assignment):
+For Ls–Q mode with $Q = 30$ ($D = 1/Q = 0.0\overline{3}$):
 
-$$|Z| = 2\pi f L_s = 2\pi \times 25.2 \times 10^6 \times 220 \times 10^{-9}
-     = 2\pi \times 5.544 = 34.84\,\Omega$$
+$$|Z| = 2\pi f L_s \sqrt{1+(1/Q)^2}
+      = 2\pi \times 25.2 \times 10^6 \times 220 \times 10^{-9} \times \sqrt{1+(1/30)^2}
+      \approx 34.85\,\Omega$$
 
 ### Step 2 — Accuracy region
 
 $f = 25.2\,\text{MHz} \in [75\,\text{kHz},\,30\,\text{MHz}]$ and
-$|Z| = 34.84\,\Omega \in [10\,\text{m}\Omega,\,50\,\Omega)$ → **Region A1**
+$|Z| = 34.85\,\Omega \in [10\,\text{m}\Omega,\,50\,\Omega)$ → **Region A1**
 
 ### Step 3 — Correction factors
 
@@ -573,10 +614,10 @@ $$A_n = N_{i,0} + 3\!\left(\frac{f}{30}\right)^{\!2}
       + \frac{50}{|Z|}\!\left(0.02 + \frac{f}{30}\cdot 0.1\right)K_i K_{osc}$$
 
 $$= 0.30 + 3\!\left(\frac{25.2}{30}\right)^{\!2}
-   + \frac{50}{34.84}\!\left(0.02 + \frac{25.2}{30}\cdot 0.1\right)\times 2 \times 1$$
+   + \frac{50}{34.85}\!\left(0.02 + \frac{25.2}{30}\cdot 0.1\right)\times 2 \times 1$$
 
-$$= 0.30 + 3 \times 0.7056 + 1.435 \times 0.104 \times 2
-  = 0.30 + 2.117 + 0.299 = 2.716\,\%$$
+$$= 0.30 + 3 \times 0.7056 + 1.434 \times 0.104 \times 2
+  = 0.30 + 2.117 + 0.298 = 2.715\,\%$$
 
 Rounded up to one decimal place: $\lceil 2.716 \times 10 \rceil / 10 = 2.8\,\%$
 
@@ -591,13 +632,14 @@ $$A_e = (A_n + A_c) \times K_t = (2.8 + 0) \times 1 = \mathbf{2.8\,\%}$$
 $$u_{L_s} = \pm A_e = \pm 2.8\,\%$$
 
 **Q factor:** the bounds are asymmetric because Q = X/R amplifies small
-impedance errors by $Q^2$.  Let $\delta_e = A_e / 100 = 0.028$:
+impedance errors by $Q^2$.  $D = 1/Q = 0.0\overline{3} \leq 0.1$, so
+$d_e = A_e/100 = 0.028$:
 
-$$u_Q^{-} = -\frac{\delta_e \cdot Q^2}{1 + Q\,\delta_e}
+$$u_Q^{-} = -\frac{d_e \cdot Q^2}{1 + Q\,d_e}
            = -\frac{0.028 \times 900}{1 + 0.84}
            = -\frac{25.2}{1.84} \approx -13.7$$
 
-$$u_Q^{+} = +\frac{\delta_e \cdot Q^2}{1 - Q\,\delta_e}
+$$u_Q^{+} = +\frac{d_e \cdot Q^2}{1 - Q\,d_e}
            = +\frac{0.028 \times 900}{1 - 0.84}
            = +\frac{25.2}{0.16} \approx +157.5$$
 
@@ -616,7 +658,7 @@ $ uv run python -m accuracy.calculator \
     --temperature 28.0 --oscillator_level 1.0
 
 {
-  "impedance": 34.834,
+  "impedance": 34.853,
   "region":    "Region.A1",
   "ki": 2,  "kosc": 1,  "ni": [0.3, 0.38],  "ac": 0,  "kt": 1,
   "ae": 2.8,
@@ -632,7 +674,7 @@ All intermediate values and final bounds match the hand calculation.
 ![Ls–Q example result in the GUI calculator](images/first-example.png)
 
 ---
-
+ 
 ## 3.2 Series Capacitance with D — Cs–D
 
 **DUT:** SMD ceramic capacitor, typical RF bypass component.
@@ -652,15 +694,18 @@ All intermediate values and final bounds match the hand calculation.
 
 ### Step 1 — Impedance from capacitance
 
-For Cs–D mode the lossless series reactance is used:
+For Cs–D mode with $D = 0.001$:
 
-$$|Z| = \frac{1}{2\pi f C_s} = \frac{1}{2\pi \times 10^6 \times 100 \times 10^{-12}}
-      = \frac{10^4}{2\pi} = 1591.5\,\Omega$$
+$$|Z| = \frac{\sqrt{1+D^2}}{2\pi f C_s}
+      = \frac{\sqrt{1+0.001^2}}{2\pi \times 10^6 \times 100 \times 10^{-12}}
+      \approx \frac{1}{2\pi \times 10^{-4}} = 1591.55\,\Omega$$
+
+(The $\sqrt{1+D^2}$ correction is negligible for $D = 0.001$.)
 
 ### Step 2 — Accuracy region
 
 $f = 1\,\text{MHz} \in [75\,\text{kHz},\,5\,\text{MHz})$ and
-$|Z| = 1591.5\,\Omega \in [500\,\Omega,\,5\,\text{k}\Omega)$ → **Region A3**
+$|Z| = 1591.55\,\Omega \in [500\,\Omega,\,5\,\text{k}\Omega)$ → **Region A3**
 
 ### Step 3 — Correction factors
 
@@ -680,7 +725,7 @@ $$A_n = N_{i,0} + 0.1\!\left(\frac{f}{5}\right)^{\!2}
       + \frac{|Z|}{500}\!\left(0.02 + \frac{f}{30}\cdot 0.05\right)K_i K_{osc}$$
 
 $$= 0.08 + 0.1\!\left(\frac{1}{5}\right)^{\!2}
-   + \frac{1591.5}{500}\!\left(0.02 + \frac{1}{30}\cdot 0.05\right)\times 1 \times 1$$
+   + \frac{1591.55}{500}\!\left(0.02 + \frac{1}{30}\cdot 0.05\right)\times 1 \times 1$$
 
 $$= 0.08 + 0.1 \times 0.04 + 3.183 \times 0.02167
   = 0.08 + 0.004 + 0.069 = 0.153\,\%$$
@@ -697,7 +742,7 @@ $$A_e = (A_n + A_c) \times K_t = (0.2 + 0) \times 1 = \mathbf{0.2\,\%}$$
 
 $$u_{C_s} = \pm A_e = \pm 0.2\,\%$$
 
-**Dissipation factor D:** always symmetric regardless of D value:
+**Dissipation factor D:** $D = 0.001 \leq 0.1$, so the simplified branch applies:
 
 $$u_D = \pm \frac{A_e}{100} = \pm \frac{0.2}{100} = \pm 0.002$$
 
@@ -711,7 +756,7 @@ $ uv run python -m accuracy.calculator \
     --temperature 23.0 --oscillator_level 1.0
 
 {
-  "impedance": 1591.549,
+  "impedance": 1591.550,
   "region":    "Region.A3",
   "ki": 1,  "kosc": 1,  "ni": [0.08, 0.15],  "ac": 0,  "kt": 1,
   "ae": 0.2,
@@ -746,16 +791,20 @@ dissipation factor is small.
 | Cable length | 0 m |
 | Operating temperature | 23 °C |
 
-### Step 1 — Impedance from capacitance
+### Step 1 — Impedance from capacitance and resistance
 
-$$|Z| = \frac{1}{2\pi f C_s}
+For Cs–Rs mode, both components contribute to $|Z|$:
+
+$$X_s = \frac{1}{2\pi f C_s}
       = \frac{1}{2\pi \times 500 \times 10^3 \times 10 \times 10^{-9}}
-      = \frac{1}{2\pi \times 5 \times 10^{-3}} = 31.83\,\Omega$$
+      = 31.831\,\Omega$$
+
+$$|Z| = \sqrt{X_s^2 + R_s^2} = \sqrt{31.831^2 + 2^2} = \sqrt{1013.2 + 4} = 31.894\,\Omega$$
 
 ### Step 2 — Accuracy region
 
 $f = 500\,\text{kHz} \in [75\,\text{kHz},\,30\,\text{MHz}]$ and
-$|Z| = 31.83\,\Omega \in [10\,\text{m}\Omega,\,50\,\Omega)$ → **Region A1**
+$|Z| = 31.894\,\Omega \in [10\,\text{m}\Omega,\,50\,\Omega)$ → **Region A1**
 
 ### Step 3 — Correction factors
 
@@ -775,9 +824,9 @@ $$A_n = N_{i,0} + 3\!\left(\frac{f}{30}\right)^{\!2}
       + \frac{50}{|Z|}\!\left(0.02 + \frac{f}{30}\cdot 0.1\right)K_i K_{osc}$$
 
 $$= 0.08 + 3\!\left(\frac{0.5}{30}\right)^{\!2}
-   + \frac{50}{31.83}\!\left(0.02 + \frac{0.5}{30}\cdot 0.1\right)$$
+   + \frac{50}{31.894}\!\left(0.02 + \frac{0.5}{30}\cdot 0.1\right)$$
 
-$$= 0.08 + 3 \times 0.000278 + 1.571 \times 0.02167
+$$= 0.08 + 3 \times 0.000278 + 1.568 \times 0.02167
   = 0.08 + 0.001 + 0.034 = 0.115\,\%$$
 
 Rounded up: $\lceil 0.115 \times 10 \rceil / 10 = 0.2\,\%$
@@ -788,27 +837,23 @@ $$A_e = (0.2 + 0) \times 1 = \mathbf{0.2\,\%}$$
 
 ### Step 6 — Uncertainty bounds
 
-The Cs–Rs formulas branch on the dissipation criterion
-$\xi = 2\pi f C_s R_s$:
+Dissipation factor: $D = \xi = 2\pi f C_s R_s = R_s / X_s$:
 
-$$\xi = 2\pi \times 500 \times 10^3 \times 10 \times 10^{-9} \times 2 = 0.0628$$
+$$D = \frac{2}{31.831} = 0.0628 \leq 0.1$$
 
-**Capacitance $C_s$:** $\xi = 0.0628 \leq 0.1$, simplified branch:
+**Capacitance $C_s$:** simplified branch:
 
 $$u_{C_s} = \pm A_e = \pm 0.2\,\%$$
 
-**Series resistance $R_s$:** $\xi = 0.0628 < 10$, so the full formula applies:
+**Series resistance $R_s$:** $D \leq 0.1$, so $d_e = A_e/100 = 0.002$.
+The operator manual gives $R_s$ accuracy in absolute ohms:
 
-$$u_{R_s} = \pm A_e \sqrt{1 + \frac{1}{\xi^2}}
-           = \pm 0.2 \times \sqrt{1 + \frac{1}{0.0628^2}}
-           = \pm 0.2 \times \sqrt{254.3}
-           = \pm 0.2 \times 15.95 = \pm 3.19\,\%$$
+$$u_{R_s} = \pm X_s \cdot d_e = \pm 31.831 \times 0.002 = \pm 0.0637\,\Omega$$
 
-The $R_s$ uncertainty is about 16× larger than $A_e$ because the ESR (2 Ω) is
-much smaller than the capacitive reactance (31.8 Ω) at this frequency.
-The factor $\sqrt{1 + 1/\xi^2} \approx 1/\xi = 1/D$ quantifies how the
-relative error in a small resistance is amplified when extracted from the
-dominant reactive impedance.
+The $R_s$ uncertainty is small in absolute terms because $X_s \cdot d_e$ is
+proportional to the reactance, not to $R_s$ itself.  By contrast, in
+percentage of $R_s$ it would be $0.0637/2 \approx 3.2\,\%$, reflecting the
+difficulty of resolving a 2 Ω resistance from a 31.8 Ω reactive impedance.
 
 ### CLI verification
 
@@ -820,12 +865,12 @@ $ uv run python -m accuracy.calculator \
     --temperature 23.0 --oscillator_level 1.0
 
 {
-  "impedance": 31.831,
+  "impedance": 31.894,
   "region":    "Region.A1",
   "ki": 1,  "kosc": 1,  "ni": [0.08, 0.15],  "ac": 0,  "kt": 1,
   "ae": 0.2,
-  "u1": [-0.2,   0.2  ],
-  "u2": [-3.189, 3.189]
+  "u1": [-0.2,    0.2   ],
+  "u2": [-0.0637, 0.0637]
 }
 ```
 
@@ -857,11 +902,15 @@ operating point in Region A2 and the Q bounds well away from the singularity.
 
 ### Step 1 — Impedance
 
-$$|Z| = 2\pi f L_s = 2\pi \times 10^6 \times 10 \times 10^{-6} = 20\pi = 62.83\,\Omega$$
+For Ls–Q mode with $Q = 50$ ($D = 1/Q = 0.02$):
+
+$$|Z| = 2\pi f L_s \sqrt{1+(1/Q)^2}
+      = 2\pi \times 10^6 \times 10 \times 10^{-6} \times \sqrt{1+0.02^2}
+      \approx 62.83\,\Omega$$
 
 ### Step 2 — Accuracy region
 
-$|Z| = 62.83\,\Omega \in [50\,\Omega,\,500\,\Omega)$ → **Region A2**
+$|Z| = 62.84\,\Omega \in [50\,\Omega,\,500\,\Omega)$ → **Region A2**
 
 ### Step 3 — Correction factors
 
@@ -881,7 +930,7 @@ $$A_n = N_{i,0} + 3\!\left(\frac{f}{30}\right)^{\!2}
       + \frac{|Z|}{50}\!\left(0.02 + \frac{f}{30}\cdot 0.05\right)K_i K_{osc}$$
 
 $$= 0.08 + 3\!\left(\frac{1}{30}\right)^{\!2}
-   + \frac{62.83}{50}\!\left(0.02 + \frac{1}{30}\cdot 0.05\right)$$
+   + \frac{62.84}{50}\!\left(0.02 + \frac{1}{30}\cdot 0.05\right)$$
 
 $$= 0.08 + 0.003 + 1.257 \times 0.02167 = 0.08 + 0.003 + 0.027 = 0.110\,\%$$
 
@@ -897,7 +946,7 @@ $$A_e = (0.2 + 0) \times 1 = \mathbf{0.2\,\%}$$
 
 $$u_{L_s} = \pm 0.2\,\%$$
 
-**Q factor:** $\delta_e = 0.002$:
+**Q factor:** $D = 1/Q = 0.02 \leq 0.1$, so $d_e = A_e/100 = 0.002$:
 
 $$u_Q^{-} = -\frac{0.002 \times 50^2}{1 + 50 \times 0.002}
            = -\frac{5}{1.1} = -4.55$$
@@ -919,7 +968,7 @@ $ uv run python -m accuracy.calculator \
     --temperature 23.0 --oscillator_level 1.0
 
 {
-  "impedance": 62.832,
+  "impedance": 62.844,
   "region":    "Region.A2",
   "ki": 1,  "kosc": 1,  "ni": [0.08, 0.15],  "ac": 0,  "kt": 1,
   "ae": 0.2,
@@ -955,12 +1004,15 @@ collapse to $\pm A_e$.
 
 ### Step 1 — Impedance
 
-$$|Z| = 2\pi f L_s = 2\pi \times 500 \times 10^3 \times 100 \times 10^{-6}
-      = 100\pi = 314.16\,\Omega$$
+For Ls–Rs mode both components contribute:
+
+$$X_s = 2\pi f L_s = 2\pi \times 500 \times 10^3 \times 100 \times 10^{-6} = 100\pi = 314.159\,\Omega$$
+
+$$|Z| = \sqrt{X_s^2 + R_s^2} = \sqrt{314.159^2 + 5^2} = \sqrt{98697 + 25} = 314.199\,\Omega$$
 
 ### Step 2 — Accuracy region
 
-$|Z| = 314.16\,\Omega \in [50\,\Omega,\,500\,\Omega)$ → **Region A2**
+$|Z| = 314.199\,\Omega \in [50\,\Omega,\,500\,\Omega)$ → **Region A2**
 
 ### Step 3 — Correction factors
 
@@ -977,9 +1029,9 @@ $|Z| = 314.16\,\Omega \in [50\,\Omega,\,500\,\Omega)$ → **Region A2**
 Region A2, $f = 0.5\,\text{MHz}$:
 
 $$A_n = 0.08 + 3\!\left(\frac{0.5}{30}\right)^{\!2}
-      + \frac{314.16}{50}\!\left(0.02 + \frac{0.5}{30}\cdot 0.05\right)$$
+      + \frac{314.199}{50}\!\left(0.02 + \frac{0.5}{30}\cdot 0.05\right)$$
 
-$$= 0.08 + 0.001 + 6.283 \times 0.02083 = 0.08 + 0.001 + 0.131 = 0.212\,\%$$
+$$= 0.08 + 0.001 + 6.284 \times 0.02083 = 0.08 + 0.001 + 0.131 = 0.212\,\%$$
 
 Rounded up: $\lceil 0.212 \times 10 \rceil / 10 = 0.3\,\%$
 
@@ -989,23 +1041,24 @@ $$A_e = (0.3 + 0) \times 1 = \mathbf{0.3\,\%}$$
 
 ### Step 6 — Uncertainty bounds
 
-Dissipation factor and quality factor of the inductor:
+Dissipation factor and reactance of the inductor:
 
-$$D_L = \frac{R_s}{2\pi f L_s} = \frac{5}{314.16} = 0.0159, \qquad
-Q_L = \frac{1}{D_L} = 62.8$$
+$$D_L = \frac{R_s}{X_s} = \frac{5}{314.159} = 0.0159 \leq 0.1, \qquad
+X_s = 314.159\,\Omega$$
 
-**Inductance $L_s$:** $D_L = 0.0159 \leq 0.1$, simplified branch:
+**Inductance $L_s$:** $D_L \leq 0.1$, simplified branch:
 
 $$u_{L_s} = \pm A_e = \pm 0.3\,\%$$
 
-**Series resistance $R_s$:** $Q_L = 62.8 \geq 10$, simplified branch:
+**Series resistance $R_s$:** $D_L \leq 0.1$, so $d_e = A_e/100 = 0.003$.
+The operator manual gives $R_s$ accuracy in absolute ohms:
 
-$$u_{R_s} = \pm A_e = \pm 0.3\,\%$$
+$$u_{R_s} = \pm X_s \cdot d_e = \pm 314.159 \times 0.003 = \pm 0.942\,\Omega$$
 
-Both quantities achieve the same accuracy because the inductor is high-Q at
-this frequency: the reactance (314 Ω) is 63× larger than the resistance (5 Ω),
-so both components are well-resolved.  Contrast with example 3.3 where the
-capacitor reactance dominated and $R_s$ accuracy was degraded by factor 16.
+The $L_s$ percentage accuracy and the $R_s$ absolute accuracy are both driven
+by $A_e$.  In percentage of $R_s$ the $R_s$ bound would be $0.942/5 = 18.8\,\%$,
+reflecting the 63× reactance-to-resistance ratio: a small percentage error in
+$|Z|$ becomes a large percentage error in the small series resistance.
 
 ### CLI verification
 
@@ -1017,12 +1070,12 @@ $ uv run python -m accuracy.calculator \
     --temperature 23.0 --oscillator_level 1.0
 
 {
-  "impedance": 314.159,
+  "impedance": 314.199,
   "region":    "Region.A2",
   "ki": 1,  "kosc": 1,  "ni": [0.08, 0.15],  "ac": 0,  "kt": 1,
   "ae": 0.3,
-  "u1": [-0.3, 0.3],
-  "u2": [-0.3, 0.3]
+  "u1": [-0.3,   0.3  ],
+  "u2": [-0.942, 0.942]
 }
 ```
 

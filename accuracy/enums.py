@@ -7,11 +7,13 @@ class Parameter(Enum):
     cs_q = "Cs - Q"
     cp_q = "Cp - Q"
     cs_rs = "Cs - Rs"
+    cp_rp = "Cp - Rp"
     ls_d = "Ls - D"
     lp_d = "Lp - D"
     ls_q = "Ls - Q"
     lp_q = "Lp - Q"
     ls_rs = "Ls - Rs"
+    lp_rp = "Lp - Rp"
 
 class CableLength(Enum):
     ZERO  = "0 m"

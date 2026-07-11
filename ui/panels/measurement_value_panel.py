@@ -19,12 +19,14 @@ _FIELD_MAP: dict[Parameter, tuple[FieldDef, FieldDef]] = {
     Parameter.cp_d:  (FieldDef("Cp", "F",   1e-17,     999.999e-6,  "%"),   FieldDef("D",  "",    1e-6,    9.99999,   "%")),
     Parameter.cs_q:  (FieldDef("Cs", "F",   1e-17,     999.999e-6,  "%"),   FieldDef("Q",  "",    0.01,    99999.9,   "%")),
     Parameter.cp_q:  (FieldDef("Cp", "F",   1e-17,     999.999e-6,  "%"),   FieldDef("Q",  "",    0.01,    99999.9,   "%")),
-    Parameter.cs_rs: (FieldDef("Cs", "F",   1e-17,     999.999e-6,  "%"),   FieldDef("Rs", "ohm", 1e-5,    99.9999e6, "%")),
+    Parameter.cs_rs: (FieldDef("Cs", "F",   1e-17,     999.999e-6,  "%"),   FieldDef("Rs", "ohm", 1e-5,    99.9999e6, "Ω")),
     Parameter.ls_d:  (FieldDef("Ls", "H",   0.001e-9,  99.9999,     "%"),   FieldDef("D",  "",    1e-6,    9.99999,   "%")),
     Parameter.lp_d:  (FieldDef("Lp", "H",   0.001e-9,  99.9999,     "%"),   FieldDef("D",  "",    1e-6,    9.99999,   "%")),
     Parameter.ls_q:  (FieldDef("Ls", "H",   0.001e-9,  99.9999,     "%"),   FieldDef("Q",  "",    0.01,    99999.9,   "%")),
     Parameter.lp_q:  (FieldDef("Lp", "H",   0.001e-9,  99.9999,     "%"),   FieldDef("Q",  "",    0.01,    99999.9,   "%")),
-    Parameter.ls_rs: (FieldDef("Ls", "H",   0.001e-9,  99.9999,     "%"),   FieldDef("Rs", "ohm", 1e-5,    99.9999e6, "%")),
+    Parameter.ls_rs: (FieldDef("Ls", "H",   0.001e-9,  99.9999,     "%"),   FieldDef("Rs", "ohm", 1e-5,    99.9999e6, "Ω")),
+    Parameter.cp_rp: (FieldDef("Cp", "F",   1e-17,     999.999e-6,  "%"),   FieldDef("Rp", "ohm", 1e-5,    99.9999e6, "Ω")),
+    Parameter.lp_rp: (FieldDef("Lp", "H",   0.001e-9,  99.9999,     "%"),   FieldDef("Rp", "ohm", 1e-5,    99.9999e6, "Ω")),
 }
 
 # (display label, multiplier relative to base SI unit)
