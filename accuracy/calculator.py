@@ -217,6 +217,83 @@ class AccuracyCalculator:
         (Region.A8, OscillatorLevel.gt_one): lambda z, f, ni, ki, kosc: 0.18 + ( z / 10e3 ) * 0.03 * ki,
     }
 
+    # --- Equation string table ---
+    # Parallel to _EQUATION_TABLE. Each entry is a string template with
+    # named placeholders matching the substitution context produced by
+    # ExpressionPrinter._substitution_context(). Used only for display;
+    # the numeric pipeline never reads these.
+    # Placeholder units: {f} is in MHz (same as the lambda receives),
+    # {z} is in Ohms, {ni0}/{ni1} are the ni list elements.
+    _EQUATION_STR_TABLE: dict[tuple, str] = {
+        (Region.A1, OscillatorLevel.lt_one):
+            "{ni0} + 3 * ({f}/30)**2 + (50/{z}) * (0.02 + ({f}/30) * 0.1) * {ki} * {kosc}",
+        (Region.A2, OscillatorLevel.lt_one):
+            "{ni0} + 3 * ({f}/30)**2 + ({z}/50) * (0.02 + ({f}/30) * 0.05) * {ki} * {kosc}",
+        (Region.A3, OscillatorLevel.lt_one):
+            "{ni0} + 0.1 * ({f}/5)**2 + ({z}/500) * (0.02 + ({f}/30) * 0.05) * {ki} * {kosc}",
+        (Region.A4, OscillatorLevel.lt_one):
+            "0.3 + 0.3 * ({f}/30)**2 + ({z}/500) * (0.05 + ({f}/30) * 0.1) * {ki} * {kosc}",
+        (Region.A5, OscillatorLevel.lt_one):
+            "0.18 + 0.02 * ({z}/5000) * {ki} * {kosc}",
+        (Region.A6, OscillatorLevel.lt_one):
+            "0.18 + 0.3 * ({f}/30)**2 + ({z}/5000) * (0.02 + ({f}/10) * 0.03) * {ki} * {kosc}",
+        (Region.A7, OscillatorLevel.lt_one):
+            "0.5 + 0.3 * ({f}/30)**2 + ({z}/5000) * ({f}/30) * 0.2 * {ki} * {kosc}",
+        (Region.A8, OscillatorLevel.lt_one):
+            "0.18 + ({z}/50000) * 0.03 * {ki} * {kosc}",
+        (Region.A1, OscillatorLevel.gt_one):
+            "{ni1} + 0.3 * ({f}/30)**2 + (100/{z}) * (0.02 + ({f}/30) * 0.1) * {ki}",
+        (Region.A2, OscillatorLevel.gt_one):
+            "{ni1} + 0.3 * ({f}/30)**2 + ({z}/100) * (0.02 + ({f}/30) * 0.05) * {ki}",
+        (Region.A3, OscillatorLevel.gt_one):
+            "0.18 + 0.1 * ({f}/5)**2 + ({z}/1000) * (0.02 + ({f}/30) * 0.05) * {ki}",
+        (Region.A4, OscillatorLevel.gt_one):
+            "0.3 + 0.3 * ({f}/30)**2 + ({z}/1000) * (0.05 + ({f}/30) * 0.1) * {ki}",
+        (Region.A5, OscillatorLevel.gt_one):
+            "0.18 + ({z}/10000) * 0.02 * {ki}",
+        (Region.A6, OscillatorLevel.gt_one):
+            "0.18 + 0.3 * ({f}/30)**2 + ({z}/10000) * (0.02 + ({f}/10) * 0.03) * {ki}",
+        (Region.A7, OscillatorLevel.gt_one):
+            "0.5 + 0.3 * ({f}/30)**2 + ({z}/10000) * ({f}/10) * 0.2 * {ki}",
+        (Region.A8, OscillatorLevel.gt_one):
+            "0.18 + ({z}/10000) * 0.03 * {ki}",
+    }
+
+    # --- Special parameter string table ---
+    # String templates for the secondary uncertainty (u_2): D, Q, phase, Rs.
+    # These are the formulas for the UPPER bound (positive value).
+    # Keys match the parameter dispatch in _UNCERTAINITY_CALC (fn2 column).
+    # {ae}   → self.ae (Ae result)
+    # {dx}   → self.measured_2 (secondary measurement: D, Q, Rs, or phase value)
+    # {f_hz} → self.frequency in Hz (used in Rs formula)
+    # {c1}   → self.measured_1 (primary value, e.g. capacitance for cs_rs)
+    # pi/sqrt are available as Python identifiers in the eval context.
+    _SPECIAL_STR_TABLE: dict[Parameter, str] = {
+        Parameter.z_ph:  "180 * {ae} / (pi * 100)",
+        Parameter.cs_d:  "{ae} / 100",
+        Parameter.cp_d:  "{ae} / 100",
+        Parameter.ls_d:  "{ae} / 100",
+        Parameter.lp_d:  "{ae} / 100",
+        Parameter.cs_q:  "({ae} / 100) * {dx}**2 / (1 - {dx} * ({ae} / 100))",
+        Parameter.cp_q:  "({ae} / 100) * {dx}**2 / (1 - {dx} * ({ae} / 100))",
+        Parameter.ls_q:  "({ae} / 100) * {dx}**2 / (1 - {dx} * ({ae} / 100))",
+        Parameter.lp_q:  "({ae} / 100) * {dx}**2 / (1 - {dx} * ({ae} / 100))",
+        # Rs accuracy: non-trivial branch; applies when 2*pi*f*cs*rs < 10.
+        # When the criterion is large the result approaches ae (both branches agree).
+        Parameter.cs_rs: "{ae} * sqrt(1 + 1 / (2 * pi * {f_hz} * {c1} * {dx})**2)",
+    }
+
+    # --- Special parameter labels ---
+    # Maps each parameter to the label used in the expression printer output.
+    _SPECIAL_LABELS: dict[Parameter, str] = {
+        Parameter.z_ph:  "A_PH",
+        Parameter.cs_d:  "A_D",  Parameter.cp_d: "A_D",
+        Parameter.ls_d:  "A_D",  Parameter.lp_d: "A_D",
+        Parameter.cs_q:  "A_Q",  Parameter.cp_q: "A_Q",
+        Parameter.ls_q:  "A_Q",  Parameter.lp_q: "A_Q",
+        Parameter.cs_rs: "A_RS",
+    }
+
     # --- Kosc factor table ---
     _KOSC_TABLE: dict[Region, Callable[float, float]] = {
     # Vosc is the oscilattor level in mV
@@ -299,10 +376,16 @@ class AccuracyCalculator:
 
     @classmethod
     def from_panel(cls, values: dict) -> AccuracyCalculator:
-        # --- What this classmethod does ---
-        # Receives the flat dict from SettingsPanel.get_values()
-        # and unpacks it into typed constructor arguments.
-        # The UI only needs to call this — no manual unpacking outside.
+        required = {
+            "model", "parameter", "cable_length", "integration_time",
+            "frequency", "oscillator_level", "temperature", "value_1", "value_2",
+        }
+        missing = required - values.keys()
+        if missing:
+            raise ValueError(
+                f"[AccuracyCalculator.from_panel] "
+                f"missing required keys: {sorted(missing)!r}"
+            )
         return cls(
             model             = values["model"],
             parameter         = values["parameter"],
@@ -365,8 +448,13 @@ class AccuracyCalculator:
         #return fn(self.z, self.f, self.ni, self.ki, self.kosc)
 
     def _assign_ki(self) -> float:
-        # --- Looks up Ki from table in function of integration time ---
-        return self._KI_TABLE[self.integration_time]
+        result = self._KI_TABLE.get(self.integration_time)
+        if result is None:
+            raise KeyError(
+                f"[AccuracyCalculator._assign_ki] "
+                f"key {self.integration_time!r} not found in _KI_TABLE"
+            )
+        return result
 
     def _assign_osc_lvl_range(self) -> float:
         # --- Looks up Kosc from table in function level ---
@@ -378,9 +466,10 @@ class AccuracyCalculator:
         )
         
     def _assign_kosc(self) -> float:
-        # --- Looks up Kosc from table in function level ---
-        fn = self._KOSC_TABLE[self.region]
-        return  fn(self.oscillator_level) if self.osc_lvl_range == OscillatorLevel.lt_one else 1
+        fn = self._KOSC_TABLE.get(self.region)
+        if fn is None:
+            return 1
+        return fn(self.oscillator_level) if self.osc_lvl_range == OscillatorLevel.lt_one else 1
 
     def _assign_freq_range(self) -> Region:
         # --- Iterates region rules, returns first match ---
@@ -403,30 +492,52 @@ class AccuracyCalculator:
         )
 
     def _assign_ni(self) -> float:
-        return self._NI_TABLE.get(self.freq_range)
+        result = self._NI_TABLE.get(self.freq_range)
+        if result is None:
+            raise KeyError(
+                f"[AccuracyCalculator._assign_ni] "
+                f"key {self.freq_range!r} not found in _NI_TABLE"
+            )
+        return result
 
     def _assign_ac(self) -> float:
+        ac_val = self._AC_TABLE.get(self.cable_length)
+        if ac_val is None:
+            raise KeyError(
+                f"[AccuracyCalculator._assign_ac] "
+                f"key {self.cable_length!r} not found in _AC_TABLE"
+            )
         if self.impedance > 5e-3:
-            aco = self._AC_TABLE[self.cable_length] * self.impedance * self.frequency * 1e-6 / 1e3
+            aco = ac_val * self.impedance * self.frequency * 1e-6 / 1e3
         else:
             aco = 0
-        return  0 if self._AC_TABLE[self.cable_length] == 0 else self.frequency * 1e-6 / 15  + aco
+        return 0 if ac_val == 0 else self.frequency * 1e-6 / 15 + aco
 
     def _assign_kt(self) -> float:
-        return self._KT_TABLE[self.temp_range]
+        result = self._KT_TABLE.get(self.temp_range)
+        if result is None:
+            raise KeyError(
+                f"[AccuracyCalculator._assign_kt] "
+                f"key {self.temp_range!r} not found in _KT_TABLE"
+            )
+        return result
 
     def _accuracy_factor(self) -> float:
-        # --- Main accuracy formula ---
-        # Ae = f(equation, Ki, Kosc, Ni, Ac, Kt)
-        # Frequency is in MHz
-        #print(self.region, self.osc_lvl_range)
-        #print(self.impedance, self.frequency * 1e-6, self.ni, self.ki, 1000)
+        if self.impedance == 0:
+            raise ZeroDivisionError(
+                f"[AccuracyCalculator._accuracy_factor] impedance is zero"
+            )
+        if self.equation is None or self.region == Region.UNDEFINED:
+            return float('nan')
         an = self.equation(self.impedance, self.frequency * 1e-6, self.ni, self.ki, self.kosc)
-        if self.region == Region.UNDEFINED or self.equation is None:
-            return float('nan')  
-        else:
-            an = ceil( an * 10 ) / 10
-            return ( an + self.ac ) * self.kt
+        an = ceil(an * 10) / 10
+        result = (an + self.ac) * self.kt
+        if not (-999.999 <= result <= 999.999):
+            raise ValueError(
+                f"[AccuracyCalculator._accuracy_factor] "
+                f"result {result!r} is outside valid bounds [-999.999, 999.999]"
+            )
+        return result
 
     def _uncertainity_estimation(self) ->float:
         fn1, fn2 = self._UNCERTAINITY_CALC[self.parameter]
@@ -463,11 +574,14 @@ if __name__ == "__main__":
     parser.add_argument("--parameter",        default="z_ph")
     parser.add_argument("--cable_length",     default="ZERO")
     parser.add_argument("--integration_time", default="SHORT")
-    parser.add_argument("--frequency",        type=float, default=1000.0)
-    parser.add_argument("--oscillator_level", type=float, default=500.0)
+    parser.add_argument("--frequency",        type=float, default=1e6)
+    parser.add_argument("--oscillator_level", type=float, default=0.5)
     parser.add_argument("--temperature",      type=float, default=23.0)
     parser.add_argument("--value_1",          type=float, default=100.0)
     parser.add_argument("--value_2",          type=float, default=0.0)
+    # --verbose prints the substituted expression via ExpressionPrinter
+    # in addition to the numeric summary, useful for manual verification.
+    parser.add_argument("--verbose",          action="store_true")
     args = parser.parse_args()
 
     # --- Resolve enum arguments from string names ---
@@ -479,9 +593,14 @@ if __name__ == "__main__":
         frequency         = args.frequency,
         oscillator_level  = args.oscillator_level,
         temperature       = args.temperature,
-        value_1           = args.value_1,
-        value_2           = args.value_2,
+        measured_1        = args.value_1,
+        measured_2        = args.value_2,
     )
 
     import json
-    print(json.dumps(calc.summary(), indent=2))
+    print(json.dumps(calc.summary(), indent=2, default=str))
+
+    if args.verbose:
+        from accuracy.expression_printer import ExpressionPrinter
+        printer = ExpressionPrinter(calc)
+        print(printer.print_all())
